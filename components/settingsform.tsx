@@ -67,6 +67,9 @@ export default function SettingsForm(props: { inData: StudentOverlay, pending: b
                                 <input
                                     id="fName"
                                     name="fName"
+                                    required
+                                    maxLength={64}
+                                    autoComplete="given-name"
                                     className={inputClass}
                                     value={userData.firstName}
                                     onChange={(e) => {
@@ -81,6 +84,9 @@ export default function SettingsForm(props: { inData: StudentOverlay, pending: b
                                 <input
                                     id="lName"
                                     name="lName"
+                                    required
+                                    maxLength={64}
+                                    autoComplete="family-name"
                                     className={inputClass}
                                     value={userData.lastName}
                                     onChange={(e) => {
