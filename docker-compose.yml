@@ -46,7 +46,7 @@ services:
     volumes:
       - cygnet-photos:/opt/cantaloupe/images
     configs:
-      - source: cantaloupe_conf
+      - source: cantaloupe_conf_v2
         target: /etc/cantaloupe.properties
     deploy:
       placement:
@@ -71,7 +71,9 @@ services:
       - internal # do not expose
 
 configs:
-  cantaloupe_conf:
+  # Swarm configs are immutable: bump the suffix whenever cantaloupe.properties
+  # changes, or `docker stack deploy` will refuse to update it.
+  cantaloupe_conf_v2:
     file: ./cantaloupe.properties
 
 # (re)define traefik proxy network
