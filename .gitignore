@@ -6,3 +6,4 @@ node_modules
 photos/*.jpg
 photos/mod/*.jpg
 dbdata/
+*.tsbuildinfo

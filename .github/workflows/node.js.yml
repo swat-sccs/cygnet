@@ -1,25 +1,24 @@
 name: Mirror
 
+# Pushes v2 to the internal GitLab, whose CI builds the image and deploys it.
 on:
   push:
     branches: ["v2"]
-  pull_request:
-    branches: ["v2"]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: action-pack/gitlab-sync@v3
+      # Pinned to a commit: this step receives the GitLab token.
+      - uses: action-pack/gitlab-sync@da78dac226bb547413c713520f9422e43b4f7d7a # v3
         with:
-          # GitLab repo URL
           url: https://gitlab.sccs.swarthmore.edu/sccs/cygnet.git
-          # GitLab username
           username: mirrorbot
-          # GitLab token
           token: ${{ secrets.MIRRORBOT_PAT }}
-          # token: ${{ secrets.GITLAB_TOKEN }}
