@@ -1,14 +1,17 @@
-# Bookworm is more cross-arch-compatible and contains more
-# helpful resources. Plus, we aren't space constrained.
-FROM node:lts-bookworm
-ENV NODE_ENV=production
+# Bookworm (not slim): Prisma's engines need OpenSSL and sharp needs glibc.
+FROM node:22-bookworm
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1
 WORKDIR /usr/src/app
-# Leave ports for compose
-# EXPOSE 3000
-COPY . .
-RUN rm -rf node_modules
-RUN chown -R node:node /usr/src/app
+RUN chown node:node /usr/src/app
 USER node
-RUN npm install
-RUN npx prisma generate
-RUN npm run build
+
+# Install dependencies first so this layer is cached when only source changes.
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci && npm cache clean --force
+
+COPY --chown=node:node . .
+RUN npx prisma generate && npm run build
+
+# Leave ports for compose (Traefik talks to 3000).
+CMD ["npm", "start"]

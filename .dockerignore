@@ -1,0 +1,15 @@
+# Never bake secrets into the image; compose injects them at runtime via env_file.
+.env*
+.secure_files
+.git
+.github
+node_modules
+.next
+*.tsbuildinfo
+photos/*.jpg
+photos/mod/*.jpg
+dbdata
+Dockerfile*
+docker-compose*.yml
+.gitlab-ci.yml
+README.md
