@@ -13,6 +13,7 @@ export default function Card(props: StudentOverlay | any) {
         <UserImage
           photo_path={props.showPhoto ? props.photoPath : "/placeholder.jpg"}
           button={props.button && props.showPhoto ? props.button : false}
+          alt={`Photo of ${props.firstName} ${props.lastName}`}
         />
         <UserInfo
           firstName={props.firstName}

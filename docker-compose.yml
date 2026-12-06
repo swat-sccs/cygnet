@@ -35,6 +35,11 @@ services:
       - traefik
       - internal
 
+  # Cantaloupe IIIF server. No longer used by the app (photos are served by the
+  # access-checked /photo route in Next) and deliberately not routed by Traefik,
+  # since it served every student's photo to anyone who knew their username.
+  # Kept defined so this deploy removes its public router; it can be removed
+  # with `docker service rm cygnet_static`.
   static:
     image: edirom/cantaloupe
     restart: unless-stopped
@@ -48,16 +53,8 @@ services:
         constraints:
           - node.role == manager
       labels:
-        - 'traefik.enable=true'
-        - 'traefik.docker.network=traefik'
-        - 'traefik.port=80'
-        - 'traefik.http.routers.static.entrypoints=https'
-        - 'traefik.http.routers.static.rule=((Host(`cygnet.sccs.swarthmore.edu`) || Host(`www.cygnet.sccs.swarthmore.edu`)) && PathPrefix(`/iiif/`))'
-        - 'traefik.http.routers.static.tls=true'
-        - 'traefik.http.routers.static.tls.certresolver=letsEncrypt'
-        - 'traefik.http.services.static.loadbalancer.server.port=8182'
+        - 'traefik.enable=false'
     networks:
-      - traefik
       - internal
 
   cygnet-db:
