@@ -38,11 +38,13 @@ export default function SettingsForm(props: { inData: StudentOverlay, pending: b
     useEffect(() => {
         if (props.pending) {
             closeSnackbar();
-            openSnackbar("Loading...");
+            openSnackbar("Saving…");
         } else if (props.state.message !== "") {
             closeSnackbar();
             openSnackbar(props.state.message);
         }
+        // openSnackbar/closeSnackbar are recreated every render by the library.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [props.pending, props.state.message]);
 
     return (
@@ -163,12 +165,13 @@ export default function SettingsForm(props: { inData: StudentOverlay, pending: b
                     </section>
 
                     <div className="mt-6 flex justify-end">
-                        <input
+                        <button
                             type="submit"
-                            value="Save changes"
-                            aria-disabled={props.pending}
-                            className={`cursor-pointer bg-accent text-accent-fg hover:bg-accent-hover rounded-full px-4 h-10 text-sm font-medium transition disabled:opacity-60 ${props.pending ? "opacity-60" : ""}`}
-                        />
+                            disabled={props.pending}
+                            className="cursor-pointer bg-accent text-accent-fg hover:bg-accent-hover rounded-full px-4 h-10 text-sm font-medium transition disabled:opacity-60 disabled:cursor-wait"
+                        >
+                            {props.pending ? "Saving…" : "Save changes"}
+                        </button>
                     </div>
                 </div>
             </div>
