@@ -54,3 +54,29 @@ export async function resolvePhotoPath(uid: string): Promise<string> {
     return PLACEHOLDER_PHOTO;
   }
 }
+
+/** On-disk photo for a student (uploaded first, then ITS), if any. */
+export function existingPhotoFile(uid: string): { file: string; mtimeMs: number } | null {
+  if (!isValidUid(uid)) return null;
+  for (const p of [modPhotoPath(uid), itsPhotoPath(uid)]) {
+    const file = photoFile(p);
+    try {
+      return { file, mtimeMs: fs.statSync(file).mtimeMs };
+    } catch {
+      // not there, try the next one
+    }
+  }
+  return null;
+}
+
+/**
+ * URL the browser should load for a student's photo. Photos are served by the
+ * access-checked /photo route; `v` changes when the file does, so it can be
+ * cached safely.
+ */
+export async function photoUrl(uid: string): Promise<string> {
+  if ((await resolvePhotoPath(uid)) === PLACEHOLDER_PHOTO) return PLACEHOLDER_PHOTO;
+  const found = existingPhotoFile(uid);
+  if (!found) return PLACEHOLDER_PHOTO;
+  return `/photo/${uid}?v=${Math.floor(found.mtimeMs / 1000).toString(36)}`;
+}

@@ -1,16 +1,15 @@
 'use client'
 
-export default function cygImgLoader({ src, width, quality }: { src: string, width: string, quality: string }) {
+/**
+ * Student photos come from the access-checked /photo route, which renders a
+ * square crop at a handful of fixed widths. Everything else (the placeholder,
+ * static assets, blob: previews of a new upload) is used as-is.
+ */
+const MAX_WIDTH = 384;
 
-    if(src.includes("svg")) {
-        return `https://cygnet.sccs.swarthmore.edu${src}`;
-    }
+export default function cygImgLoader({ src, width }: { src: string, width: number }) {
+    if (!src.startsWith("/photo/")) return src;
 
-    // IIIF spec--swap all but leading slash
-    // NOTE: Apple doesn't understand specifications so the standard %2F gets default interpreted as / again
-    //       before it hits the service, so we specify $ as the separator in the config. To be fair, this is
-    //       a stupid API.
-    src = src.replaceAll(/(?!^)\//g, "$");
-
-    return `https://cygnet.sccs.swarthmore.edu/iiif/3${src}/square/^${width},/0/default.jpg`;
+    const w = Math.min(Math.max(Math.round(width), 64), MAX_WIDTH);
+    return `${src}${src.includes("?") ? "&" : "?"}w=${w}`;
 }

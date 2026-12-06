@@ -3,7 +3,7 @@ import SignIn from "@/components/signin";
 import prisma from "@/lib/prisma";
 
 import { getUser } from "@/lib/students";
-import { isValidUid } from "@/lib/photos";
+import { isValidUid, photoUrl } from "@/lib/photos";
 import SnackbarWrapper from "@/components/snackwrapper";
 import { MOCK_ENABLED, MOCK_USER } from "@/lib/mock";
 
@@ -35,5 +35,9 @@ export default async function Settings() {
     );
   }
 
-  return <SnackbarWrapper user_data={user_data} />;
+  // The owner always gets their real photo URL so the preview can show it
+  // when they switch "Show picture" back on.
+  return (
+    <SnackbarWrapper user_data={{ ...user_data, photoPath: await photoUrl(user_data.uid) }} />
+  );
 }

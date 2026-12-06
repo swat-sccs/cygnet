@@ -1,6 +1,6 @@
 'use client'
 import Image from 'next/image'
-import { useEffect, useState } from 'react';
+import { type ChangeEvent, useEffect, useState } from 'react';
 
 const avatarSize = "h-24 w-24 sm:h-28 sm:w-28";
 
@@ -43,12 +43,17 @@ function UploadIcon({ className }: { className?: string }) {
     );
 }
 
+const PLACEHOLDER = "/placeholder.jpg";
+
 export default function UserImage(props: any) {
     const { photo_path } = props;
-    const [selectedFile, setSelectedFile] = useState()
+    const [selectedFile, setSelectedFile] = useState<File>()
     const [preview, setPreview] = useState(photo_path)
+    // Photo that failed to load; fall back to the placeholder once instead of retrying.
+    const [failed, setFailed] = useState<string>()
 
-    // create a preview as a side effect, whenever selected file is changed
+    // create a preview as a side effect, whenever the selected file or the
+    // underlying photo changes (e.g. "Show picture" is toggled back on)
     useEffect(() => {
         if (!selectedFile) {
             setPreview(photo_path)
@@ -60,11 +65,11 @@ export default function UserImage(props: any) {
 
         // free memory when ever this component is unmounted
         return () => URL.revokeObjectURL(objectUrl)
-    }, [selectedFile])
+    }, [selectedFile, photo_path])
 
-    const onSelectFile = (e: any) => {
+    const onSelectFile = (e: ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files || e.target.files.length === 0) {
-            setSelectedFile(photo_path)
+            setSelectedFile(undefined)
             return
         }
 
@@ -80,20 +85,28 @@ export default function UserImage(props: any) {
         )
     }
 
+    const wanted = props.button ? preview : photo_path;
+    const src = wanted === failed ? PLACEHOLDER : wanted;
+
     return (
         <div className={`relative ${avatarSize}`}>
             <div className="relative h-full w-full rounded-full overflow-hidden ring-1 ring-line bg-surface-2">
                 <Image
-                    fill={true}
-                    sizes="(max-width: 768px) 30vw, (max-width: 1200px) 20vw, 15vw"
-                    loading={"lazy"}
-                    src={props.button ? preview : photo_path}
-                    alt="image of person"
-                    className="object-cover"
+                    // Avatars are at most 112 CSS px; fixed dimensions give a
+                    // 1x/2x srcset (128/256) instead of every device size up to 3840.
+                    width={112}
+                    height={112}
+                    loading="lazy"
+                    src={src}
+                    alt={props.alt ?? "Student photo"}
+                    className="h-full w-full object-cover"
+                    onError={() => {
+                        if (src !== PLACEHOLDER) setFailed(wanted);
+                    }}
                 />
                 {props.button ? (
                     <div className="absolute inset-0 flex items-center justify-center bg-ink-900/50 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
-                        <input type="file" id="picFile" name="picFile" onChange={onSelectFile} hidden />
+                        <input type="file" id="picFile" name="picFile" accept="image/jpeg,image/png,image/webp" onChange={onSelectFile} hidden />
                         <label
                             htmlFor="picFile"
                             tabIndex={0}

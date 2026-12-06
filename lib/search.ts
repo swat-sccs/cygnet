@@ -6,7 +6,7 @@ import {
   likeContains,
   queryIts,
 } from "./its";
-import { PLACEHOLDER_PHOTO, resolvePhotoPath } from "./photos";
+import { PLACEHOLDER_PHOTO, photoUrl } from "./photos";
 
 const MAX_TERMS = 8;
 const MAX_TERM_LENGTH = 64;
@@ -179,7 +179,7 @@ export async function searchStudents(params: SearchParams): Promise<StudentOverl
   // Only look up / cache photos for students we will actually show.
   await Promise.all(
     visible.map(async (s) => {
-      if (!s.photoPath && s.showPhoto) s.photoPath = await resolvePhotoPath(s.uid);
+      if (s.showPhoto) s.photoPath = await photoUrl(s.uid);
     })
   );
   await Promise.all(syncs);
