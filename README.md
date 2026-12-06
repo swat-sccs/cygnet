@@ -1,24 +1,40 @@
 # Cygnet
 
-## How to set up development server
+The Swarthmore student directory, by SCCS. Next.js (App Router) reading the
+ITS `student_data` table (read-only) plus a MariaDB "overlay" (Prisma) where
+students set a preferred name, photo and visibility.
 
-1. Build and Run Container
-`docker compose -f docker-compose.debug.yml up --build`
-    (add flag --remove-orphans to kill deserted images of cygnet) 
-2. run `ssh -L localhost:3306:130.58.64.142:3306 gull` to direct traffic to server
-    (whitelisted for ITS databse)
-3. Visit http://localhost:3000
-As you edit project files, the page should update dynamically (no need to reload!).
-ctrl+s multiple times to reset pool connection as needed.
+Access: the directory is visible from the campus network (130.58.0.0/16) or
+after signing in with Keycloak. Visibility settings are enforced on the server
+(`lib/search.ts`), and photos are served only through the access-checked
+`/photo/<uid>` route.
 
-## How to set up prod server
+## Environment
 
-(Ensure Traefik is set up)
+| Variable | Purpose |
+| --- | --- |
+| `DB_HOST`, `DB_PORT` (default 3306), `DB_USER`, `DB_PASS`, `DB_NAME` | ITS database |
+| `DATABASE_URL` | Overlay database (Prisma, MySQL/MariaDB) |
+| `KEYCLOAK_ID`, `KEYCLOAK_SECRET`, `KEYCLOAK_ISSUER` | Keycloak client |
+| `NEXTAUTH_URL`, `NEXTAUTH_SECRET` | next-auth |
+| `PHOTOS_DIR` | Photo cache/upload directory (default `./photos`) |
 
-1. Build and Run Container (Daemonized)
-`docker compose up --build -d`
-(Once active dev is done, we can just push built container and pull it)
-2. Visit https://cygnetv2.sccs.swarthmore.edu
-This will NOT update dynamically and needs to be rebuilt to get changes. This ensures version-locking and fully containerized environment.
+## Development
 
-NOTE: This creates an optimized (and secure) production build. Don't run devserver in prod!
+UI only, no databases or Keycloak:
+
+```sh
+npm ci
+CYGNET_MOCK=1 npm run dev
+```
+
+Full stack: `docker compose -f docker-compose.debug.yml up --build`, with a
+`.env` providing the ITS database credentials (the ITS database only accepts
+whitelisted hosts, e.g. through `ssh -L 3306:<its-db-host>:3306 gull`).
+
+Checks: `npm run lint`, `npm run typecheck`, `npm run build` (also run by CI).
+
+## Deployment
+
+Pushes to `v2` are mirrored to the SCCS GitLab, whose CI builds the image and
+runs `docker stack deploy` with `docker-compose.yml` (Traefik in front).
