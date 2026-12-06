@@ -1,6 +1,6 @@
 'use client'
 import Filter from './filter';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Height } from 'react-animate-height';
 import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 
@@ -9,18 +9,27 @@ export default function SearchBar() {
     const pathname = usePathname();
     const { replace } = useRouter();
 
+    // Each URL change re-runs the search on the server, so wait for a pause
+    // in typing instead of querying on every keystroke.
+    const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
+    useEffect(() => () => clearTimeout(debounce.current), []);
+
     function handleSearch(term: string) {
-        const params = new URLSearchParams(searchParams);
-        if (term) {
-            params.set('query', term);
-        } else {
-            params.delete('query');
-        }
-        replace(`${pathname}?${params.toString()}`);
+        clearTimeout(debounce.current);
+        debounce.current = setTimeout(() => {
+            const params = new URLSearchParams(window.location.search);
+            const trimmed = term.trim();
+            if (trimmed) {
+                params.set('query', trimmed);
+            } else {
+                params.delete('query');
+            }
+            replace(`${pathname}?${params.toString()}`);
+        }, 250);
     }
 
     function handleFilters(term: string) {
-        const params = new URLSearchParams(searchParams);
+        const params = new URLSearchParams(window.location.search);
         if (term) {
             params.set('filters', term);
         } else {
@@ -109,7 +118,11 @@ export default function SearchBar() {
                 </button>
             </div>
 
-            <Filter filterHeight={filterHeight} setFilters={handleFilters} />
+            <Filter
+                filterHeight={filterHeight}
+                setFilters={handleFilters}
+                initialFilters={searchParams.get('filters') ?? ''}
+            />
         </div>
     )
 }

@@ -1,17 +1,33 @@
 'use client'
-import React, { ChangeEvent } from 'react';
-import { useState, useEffect } from 'react';
+import { ChangeEvent, useState } from 'react';
 import filterData from '../data/filterData.json';
 import AnimateHeight, { Height } from 'react-animate-height';
 
 interface FilterProps {
     filterHeight: Height;
     setFilters: (query: string) => void;
+    initialFilters: string;
 }
 
 const dormsList = filterData[0].DORMS;
-const currentYear = new Date().getFullYear();
-const yearsList = Array.from({ length: 4 }, (_, i) => currentYear + i)
+
+// Current classes: from July onward the academic year ends next spring, so
+// the graduating class is next calendar year.
+const now = new Date();
+const seniorYear = now.getFullYear() + (now.getMonth() >= 6 ? 1 : 0);
+const yearsList = Array.from({ length: 4 }, (_, i) => seniorYear + i)
+
+function parseFilters(filters: string) {
+    const parts = filters.split(',').map((p) => p.trim());
+    return {
+        dorm: parts.find((p) => dormsList.includes(p)) ?? '',
+        gradYear: parts.find((p) => /^\d{4}$/.test(p)) ?? '',
+    };
+}
+
+function buildFilters(dorm: string, gradYear: string) {
+    return [dorm, gradYear].filter(Boolean).join(',');
+}
 
 const selectClass = "w-full h-10 rounded-xl bg-surface-2 border border-transparent focus:border-line-2 focus:bg-surface text-fg text-sm px-3 pr-9 appearance-none focus:ring-0 focus:outline-none transition";
 const labelClass = "block text-xs font-medium text-fg-3 uppercase tracking-wider mb-1.5";
@@ -35,34 +51,24 @@ function ChevronDown() {
 
 export default function Filter(props: FilterProps) {
     const { setFilters } = props;
-    const [dorm, setDorm] = useState('');
-    const [gradYear, setGradYear] = useState('');
+    // Start from the URL so shared/reloaded links keep their filters.
+    const [initial] = useState(() => parseFilters(props.initialFilters));
+    const [dorm, setDorm] = useState(initial.dorm);
+    const [gradYear, setGradYear] = useState(initial.gradYear);
 
-    useEffect(() => {
-        handleFilterChange();
-    }, [dorm, gradYear]);
-
-    const handleFilterChange = () => {
-        let filterString = "";
-        if (dorm)
-            filterString += dorm;
-        if (dorm && gradYear)
-            filterString += ',';
-        if (gradYear)
-            filterString += gradYear;
-
-        setFilters(filterString);
-    }
     const handleDormChange = (event: ChangeEvent<HTMLSelectElement>) => {
-        setDorm(event.target.value === "" ? "" : event.target.value);
+        setDorm(event.target.value);
+        setFilters(buildFilters(event.target.value, gradYear));
     }
     const handleYearChange = (event: ChangeEvent<HTMLSelectElement>) => {
-        setGradYear(event.target.value === "" ? "" : event.target.value);
+        setGradYear(event.target.value);
+        setFilters(buildFilters(dorm, event.target.value));
     }
 
     const handleReset = () => {
         setDorm("");
         setGradYear("");
+        setFilters("");
     }
 
     const hasSelection = dorm !== "" || gradYear !== "";
