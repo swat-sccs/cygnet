@@ -1,171 +1,69 @@
-import "@/app/createDb"; // creates ITS database pool connection
-import { queryDb } from "@/app/queryDb";
-import fs from "fs";
 import { Suspense } from "react";
 import CardBody from "./cardbody";
 import prisma from "@/lib/prisma";
 import { StudentOverlay } from "@prisma/client";
 import { MOCK_ENABLED, mockFilter } from "@/lib/mock";
-//import TextModerate from 'text-moderate';
+import {
+  ITS_STUDENT_COLUMNS,
+  ItsStudentRow,
+  likeContains,
+  queryIts,
+} from "@/lib/its";
+import { resolvePhotoPath } from "@/lib/photos";
 
-export interface DbInfo {
-  FIRST_NAME: string;
-  LAST_NAME: string;
-  GRAD_YEAR: string;
-  DORM: string;
-  DORM_ROOM: string;
-  USER_ID: string;
-}
-
-async function getPhoto(uid: string) {
-  let path = "/placeholder.jpg";
-
-  const modPath = `/mod/${uid}_m.jpg`;
-  const genModPath = `${__dirname}/../../../photos${modPath}`;
-
-  const staticPath = `/${uid}.jpg`;
-  const genPath = `${__dirname}/../../../photos${staticPath}`;
-
-  if (fs.existsSync(genModPath)) {
-    path = modPath;
-  } else if (fs.existsSync(genPath)) {
-    //path = fullPath
-    path = staticPath;
-  } else {
-    const imgBuffer = await queryDb(
-      `SELECT PHOTO FROM student_data WHERE USER_ID='${uid}' `
-    );
-
-    // @ts-ignore
-    fs.writeFileSync(genPath, imgBuffer[0]["PHOTO"]);
-    // path = fullPath
-    path = staticPath;
-  }
-
-  return path;
-}
+const MAX_TERMS = 8;
+const MAX_TERM_LENGTH = 64;
 
 async function filterData(searchParams: { query?: string; filters?: string }) {
   if (MOCK_ENABLED) return mockFilter(searchParams);
 
-  const searchQuery = (searchParams?.query || "")
-    .split(" ")
-    .filter((value: string) => {
-      // account for just spaces
-      if (value.match(/^\s*$/g)) return false;
-      return true;
-    });
+  const clean = (terms: string[]) =>
+    terms
+      .map((t) => t.trim().slice(0, MAX_TERM_LENGTH))
+      .filter(Boolean)
+      .slice(0, MAX_TERMS);
+
+  const searchQuery = clean((searchParams?.query || "").split(/\s+/));
+  const filters = clean((searchParams?.filters || "").split(","));
 
   // account for no terms
   if (!searchQuery.length) {
     return [];
   }
 
-  // replace whitespace lumps with space for parsing0
-  searchQuery[0] = searchQuery[0].replaceAll(/\W/g, " ");
+  const overlayMatch = (term: string) => ({
+    OR: [
+      { firstName: { contains: term } },
+      { lastName: { contains: term } },
+      { gradYear: { contains: term } },
+      { dorm: { contains: term } },
+      { dormRoom: { contains: term } },
+      { uid: { contains: term } },
+    ],
+  });
 
-  // store prisma queries to execute
-  let prismaQuery: any[] = [];
-
-  const filters = (searchParams?.filters || "").split(",");
-
-  // query based on search terms
-  let filterString: string = searchQuery[0]
-    ? searchQuery
-        .map((filter: string) => {
-          prismaQuery.push({
-            OR: [
-              {
-                firstName: {
-                  contains: filter,
-                },
-              },
-              {
-                lastName: {
-                  contains: filter,
-                },
-              },
-              {
-                gradYear: {
-                  contains: filter,
-                },
-              },
-              {
-                dorm: {
-                  contains: filter,
-                },
-              },
-              {
-                dormRoom: {
-                  contains: filter,
-                },
-              },
-              {
-                uid: {
-                  contains: filter,
-                },
-              },
-            ],
-          });
-          return `FIRST_NAME LIKE '%${filter}%' OR LAST_NAME LIKE \
-        '%${filter}%' OR GRAD_YEAR LIKE '%${filter}%' OR DORM LIKE \
-        '%${filter}%' OR DORM_ROOM LIKE '%${filter}%' OR USER_ID LIKE \
-        '%${filter}%'`;
-        })
-        .join(") AND (")
-    : "";
-
-  // query based on filters
-  if (filters[0]) {
-    filterString += searchQuery[0] ? ") AND (" : "";
-    filterString += filters
-      .map((filter: string) => {
-        prismaQuery.push({
-          OR: [
-            {
-              firstName: {
-                contains: filter,
-              },
-            },
-            {
-              lastName: {
-                contains: filter,
-              },
-            },
-            {
-              gradYear: {
-                contains: filter,
-              },
-            },
-            {
-              dorm: {
-                contains: filter,
-              },
-            },
-            {
-              dormRoom: {
-                contains: filter,
-              },
-            },
-            {
-              uid: {
-                contains: filter,
-              },
-            },
-          ],
-        });
-        return `GRAD_YEAR LIKE '%${filter}%' OR DORM LIKE \
-                '%${filter}%' OR DORM_ROOM LIKE '%${filter}%'`;
-      })
-      .join(") AND (");
+  // Every search term must match one of the columns; every filter must match
+  // class year or dorm. Values are always bound as parameters.
+  const clauses: string[] = [];
+  const params: string[] = [];
+  for (const term of searchQuery) {
+    clauses.push(
+      "(FIRST_NAME LIKE ? OR LAST_NAME LIKE ? OR GRAD_YEAR LIKE ? OR DORM LIKE ? OR DORM_ROOM LIKE ? OR USER_ID LIKE ?)"
+    );
+    params.push(...Array(6).fill(likeContains(term)));
+  }
+  for (const filter of filters) {
+    clauses.push("(GRAD_YEAR LIKE ? OR DORM LIKE ? OR DORM_ROOM LIKE ?)");
+    params.push(...Array(3).fill(likeContains(filter)));
   }
 
-  // build full sql query
-  const query = `SELECT FIRST_NAME, LAST_NAME, GRAD_YEAR, DORM, DORM_ROOM, \
-        USER_ID FROM student_data WHERE (${filterString})`;
+  const prismaQuery = [...searchQuery, ...filters].map(overlayMatch);
 
-  // @ts-ignore
-  const raw: any[] = await queryDb(query);
+  const raw = await queryIts<ItsStudentRow>(
+    `SELECT ${ITS_STUDENT_COLUMNS} FROM student_data WHERE ${clauses.join(" AND ")}`,
+    params
+  );
+
   const data: StudentOverlay[] = [];
 
   // execute query
@@ -243,7 +141,7 @@ async function filterData(searchParams: { query?: string; filters?: string }) {
         dorm: student["DORM"],
         dormRoom: student["DORM_ROOM"],
         uid: student["USER_ID"],
-        photoPath: await getPhoto(student["USER_ID"]),
+        photoPath: await resolvePhotoPath(student["USER_ID"]),
         pronouns: "",
         showDorm: true,
         showPhoto: true,

@@ -1,40 +1,39 @@
 import { auth } from "@/lib/auth";
 import SignIn from "@/components/signin";
-import prisma from "../../lib/prisma";
+import prisma from "@/lib/prisma";
 
-import { getUser } from "@/app/actions";
+import { getUser } from "@/lib/students";
+import { isValidUid } from "@/lib/photos";
 import SnackbarWrapper from "@/components/snackwrapper";
-import { StudentOverlay } from "@prisma/client";
 import { MOCK_ENABLED, MOCK_USER } from "@/lib/mock";
-
-// will need to be loaded from our own database eventually,
-// just UI functional for now
 
 export default async function Settings() {
   if (MOCK_ENABLED) {
     return <SnackbarWrapper user_data={MOCK_USER} />;
   }
 
-  // await auth check
   const session = await auth();
-  if (session?.user) {
-    const user_data_prisma = await prisma.studentOverlay.findUnique({
-      where: {
-        uid: session.user.email?.split("@")[0],
-      },
-    });
+  if (!session?.user) return <SignIn />;
 
-    const cygnet_user_data = await getUser(session.user.email?.split("@")[0]);
+  const uid = session.user.email?.split("@")[0];
+  const user_data = isValidUid(uid)
+    ? (await prisma.studentOverlay.findUnique({ where: { uid } })) ??
+      (await getUser(uid))
+    : null;
 
-    let user_data: StudentOverlay;
-
-    if (user_data_prisma) {
-      user_data = user_data_prisma;
-    } else {
-      user_data = cygnet_user_data;
-    }
-
-    return <SnackbarWrapper user_data={user_data} />;
+  if (!user_data) {
+    return (
+      <div className="flex-1 flex items-center justify-center px-4 py-16">
+        <div className="max-w-sm text-center">
+          <h1 className="text-xl font-semibold tracking-tight text-fg">No directory entry</h1>
+          <p className="mt-2 text-sm text-fg-2">
+            We couldn&apos;t find a student record for {session.user.email ?? "your account"}.
+            Cygnet only lists current Swarthmore students.
+          </p>
+        </div>
+      </div>
+    );
   }
-  return <SignIn />;
+
+  return <SnackbarWrapper user_data={user_data} />;
 }
