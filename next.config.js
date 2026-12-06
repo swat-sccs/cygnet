@@ -7,7 +7,7 @@ const nextConfig = {
 
   experimental: {
     serverActions: {
-      bodySizeLimit: "50mb", // or whatever size you need
+      bodySizeLimit: "12mb", // photo uploads are capped at 10 MB in submitData
     },
   },
 
