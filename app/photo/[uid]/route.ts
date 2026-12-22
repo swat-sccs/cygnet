@@ -2,8 +2,9 @@ import fs from "fs";
 import sharp from "sharp";
 import { auth } from "@/lib/auth";
 import { canViewDirectory } from "@/lib/access";
-import { existingPhotoFile, isValidUid } from "@/lib/photos";
+import { existingPhotoFile } from "@/lib/photos";
 import prisma from "@/lib/prisma";
+import { isValidUid, studentUid } from "@/lib/uid";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export async function GET(
     select: { showPhoto: true, showProfile: true },
   });
   if (overlay && !(overlay.showPhoto && overlay.showProfile)) {
-    const self = (await auth())?.user?.email?.split("@")[0];
+    const self = studentUid((await auth())?.user?.email);
     if (self !== uid) return notFound();
   }
 
