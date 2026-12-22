@@ -40,8 +40,13 @@ export interface ItsStudentRow extends RowDataPacket {
   USER_ID: string;
 }
 
-export const ITS_STUDENT_COLUMNS =
-  "FIRST_NAME, LAST_NAME, GRAD_YEAR, DORM, DORM_ROOM, USER_ID";
+/** ITS leaves some fields empty (no dorm yet, for example); read those as "". */
+export const ITS_STUDENT_COLUMNS = [
+  ...["FIRST_NAME", "LAST_NAME", "GRAD_YEAR", "DORM", "DORM_ROOM"].map(
+    (column) => `COALESCE(${column}, '') AS ${column}`
+  ),
+  "USER_ID",
+].join(", ");
 
 export async function getItsStudent(uid: string): Promise<ItsStudentRow | null> {
   const rows = await queryIts<ItsStudentRow>(
