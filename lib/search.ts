@@ -1,4 +1,4 @@
-import type { StudentOverlay } from "@prisma/client";
+import type { Prisma, StudentOverlay } from "@prisma/client";
 import prisma from "./prisma";
 import {
   ITS_STUDENT_COLUMNS,
@@ -16,14 +16,14 @@ export interface SearchParams {
   filters?: string;
 }
 
-function clean(terms: string[]) {
+export function clean(terms: string[]) {
   return terms
     .map((t) => t.trim().slice(0, MAX_TERM_LENGTH))
     .filter(Boolean)
     .slice(0, MAX_TERMS);
 }
 
-const key = (uid: string) => uid.trim().toLowerCase();
+export const key = (uid: string) => uid.trim().toLowerCase();
 
 /** Case- and accent-insensitive, roughly matching MySQL's *_ci collations. */
 const fold = (s: string | null | undefined) =>
@@ -32,7 +32,7 @@ const fold = (s: string | null | undefined) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-const contains = (field: string | null | undefined, term: string) =>
+export const contains = (field: string | null | undefined, term: string) =>
   fold(field).includes(fold(term));
 
 /**
@@ -73,44 +73,24 @@ async function itsRowsFor(uids: string[]) {
   );
 }
 
-export async function searchStudents(params: SearchParams): Promise<StudentOverlay[]> {
-  const terms = clean((params.query || "").split(/\s+/));
-  const filters = clean((params.filters || "").split(","));
-  if (!terms.length && !filters.length) return [];
-
-  // ITS: every term must match some column, every filter class year or dorm.
-  const clauses: string[] = [];
-  const sqlParams: string[] = [];
-  for (const term of terms) {
-    clauses.push(
-      "(FIRST_NAME LIKE ? OR LAST_NAME LIKE ? OR GRAD_YEAR LIKE ? OR DORM LIKE ? OR DORM_ROOM LIKE ? OR USER_ID LIKE ?)"
-    );
-    sqlParams.push(...Array(6).fill(likeContains(term)));
-  }
-  for (const filter of filters) {
-    clauses.push("(GRAD_YEAR LIKE ? OR DORM LIKE ? OR DORM_ROOM LIKE ?)");
-    sqlParams.push(...Array(3).fill(likeContains(filter)));
-  }
-
-  const overlayMatch = (term: string) => ({
-    OR: [
-      { firstName: { contains: term } },
-      { lastName: { contains: term } },
-      { gradYear: { contains: term } },
-      { dorm: { contains: term } },
-      { dormRoom: { contains: term } },
-      { uid: { contains: term } },
-    ],
-  });
-
+/**
+ * Current students matching either source, with each student's own settings
+ * applied over their ITS record.
+ *
+ * The result still contains hidden profiles and hidden fields: every caller
+ * has to drop those before anything leaves the server.
+ */
+export async function findStudents(
+  itsWhere: string,
+  itsParams: unknown[],
+  overlayWhere: Prisma.StudentOverlayWhereInput
+): Promise<StudentOverlay[]> {
   const [itsMatches, overlayMatches] = await Promise.all([
     queryIts<ItsStudentRow>(
-      `SELECT ${ITS_STUDENT_COLUMNS} FROM student_data WHERE ${clauses.join(" AND ")}`,
-      sqlParams
+      `SELECT ${ITS_STUDENT_COLUMNS} FROM student_data WHERE ${itsWhere}`,
+      itsParams
     ),
-    prisma.studentOverlay.findMany({
-      where: { AND: [...terms, ...filters].map(overlayMatch) },
-    }),
+    prisma.studentOverlay.findMany({ where: overlayWhere }),
   ]);
 
   const its = new Map(itsMatches.map((r) => [key(r.USER_ID), r]));
@@ -172,7 +152,47 @@ export async function searchStudents(params: SearchParams): Promise<StudentOverl
     }
   }
 
-  const visible = results.filter(
+  await Promise.all(syncs);
+  return results;
+}
+
+export const byName = (a: StudentOverlay, b: StudentOverlay) =>
+  a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName);
+
+export async function searchStudents(params: SearchParams): Promise<StudentOverlay[]> {
+  const terms = clean((params.query || "").split(/\s+/));
+  const filters = clean((params.filters || "").split(","));
+  if (!terms.length && !filters.length) return [];
+
+  // ITS: every term must match some column, every filter class year or dorm.
+  const clauses: string[] = [];
+  const sqlParams: string[] = [];
+  for (const term of terms) {
+    clauses.push(
+      "(FIRST_NAME LIKE ? OR LAST_NAME LIKE ? OR GRAD_YEAR LIKE ? OR DORM LIKE ? OR DORM_ROOM LIKE ? OR USER_ID LIKE ?)"
+    );
+    sqlParams.push(...Array(6).fill(likeContains(term)));
+  }
+  for (const filter of filters) {
+    clauses.push("(GRAD_YEAR LIKE ? OR DORM LIKE ? OR DORM_ROOM LIKE ?)");
+    sqlParams.push(...Array(3).fill(likeContains(filter)));
+  }
+
+  const overlayMatch = (term: string) => ({
+    OR: [
+      { firstName: { contains: term } },
+      { lastName: { contains: term } },
+      { gradYear: { contains: term } },
+      { dorm: { contains: term } },
+      { dormRoom: { contains: term } },
+      { uid: { contains: term } },
+    ],
+  });
+
+  const students = await findStudents(clauses.join(" AND "), sqlParams, {
+    AND: [...terms, ...filters].map(overlayMatch),
+  });
+  const visible = students.filter(
     (s) => s.showProfile && matchesVisible(s, terms, filters)
   );
 
@@ -182,12 +202,6 @@ export async function searchStudents(params: SearchParams): Promise<StudentOverl
       if (s.showPhoto) s.photoPath = await photoUrl(s.uid);
     })
   );
-  await Promise.all(syncs);
 
-  return visible
-    .map(redact)
-    .sort(
-      (a, b) =>
-        a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)
-    );
+  return visible.map(redact).sort(byName);
 }
