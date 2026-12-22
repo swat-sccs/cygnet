@@ -4,8 +4,9 @@ import fs from "fs";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getItsStudent } from "@/lib/its";
-import { isValidUid, modPhotoPath, photoFile } from "@/lib/photos";
+import { modPhotoPath, photoFile } from "@/lib/photos";
 import { getUser } from "@/lib/students";
+import { studentUid } from "@/lib/uid";
 
 import sharp from "sharp";
 
@@ -74,8 +75,8 @@ export async function submitData(
   if (!session?.user) return { message: "Not authenticated!" };
 
   // The uid always comes from the session, never from the form.
-  const id = session.user.email?.split("@")[0];
-  if (!isValidUid(id)) return { message: "ID not found!" };
+  const id = studentUid(session.user.email);
+  if (!id) return { message: "ID not found!" };
 
   const firstName = cleanName(formData.get("fName"));
   const lastName = cleanName(formData.get("lName"));

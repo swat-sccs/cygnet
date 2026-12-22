@@ -3,7 +3,8 @@ import SignIn from "@/components/signin";
 import prisma from "@/lib/prisma";
 
 import { getUser } from "@/lib/students";
-import { isValidUid, photoUrl } from "@/lib/photos";
+import { photoUrl } from "@/lib/photos";
+import { studentUid } from "@/lib/uid";
 import SnackbarWrapper from "@/components/snackwrapper";
 import { MOCK_ENABLED, MOCK_USER } from "@/lib/mock";
 
@@ -15,8 +16,8 @@ export default async function Settings() {
   const session = await auth();
   if (!session?.user) return <SignIn />;
 
-  const uid = session.user.email?.split("@")[0];
-  const user_data = isValidUid(uid)
+  const uid = studentUid(session.user.email);
+  const user_data = uid
     ? (await prisma.studentOverlay.findUnique({ where: { uid } })) ??
       (await getUser(uid))
     : null;

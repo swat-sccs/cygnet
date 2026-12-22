@@ -32,7 +32,8 @@ Full stack: `docker compose -f docker-compose.debug.yml up --build`, with a
 `.env` providing the ITS database credentials (the ITS database only accepts
 whitelisted hosts, e.g. through `ssh -L 3306:<its-db-host>:3306 gull`).
 
-Checks: `npm run lint`, `npm run typecheck`, `npm run build` (also run by CI).
+Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` (also run
+by CI).
 
 ## Deployment
 

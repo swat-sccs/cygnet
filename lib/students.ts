@@ -1,6 +1,7 @@
 import type { StudentOverlay } from "@prisma/client";
 import { getItsStudent } from "./its";
-import { isValidUid, resolvePhotoPath } from "./photos";
+import { resolvePhotoPath } from "./photos";
+import { isValidUid } from "./uid";
 
 /**
  * Build a default profile for a student from their ITS record.

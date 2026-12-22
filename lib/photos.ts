@@ -1,22 +1,13 @@
 import fs from "fs";
 import path from "path";
 import { getItsPhoto } from "./its";
+import { isValidUid } from "./uid";
 
 /** Root of the shared photos volume (also mounted into Cantaloupe). */
 export const PHOTOS_DIR =
   process.env.PHOTOS_DIR || path.join(process.cwd(), "photos");
 
 export const PLACEHOLDER_PHOTO = "/placeholder.jpg";
-
-/**
- * Swarthmore usernames are short alphanumeric strings. Anything else is
- * rejected before it can reach a file path or a query.
- */
-const UID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-
-export function isValidUid(uid: unknown): uid is string {
-  return typeof uid === "string" && UID_RE.test(uid) && !uid.includes("..");
-}
 
 export function modPhotoPath(uid: string) {
   return `/mod/${uid}_m.jpg`;
