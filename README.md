@@ -19,6 +19,12 @@ after signing in with Keycloak. Visibility settings are enforced on the server
 | `NEXTAUTH_URL`, `NEXTAUTH_SECRET` | next-auth |
 | `PHOTOS_DIR` | Photo cache/upload directory (default `./photos`) |
 
+## Health check
+
+`GET /api/health` returns 200 when both the ITS student data and Cygnet's own
+database answer, and 503 otherwise. The container log says which one failed.
+Point an uptime monitor at it.
+
 ## Registry API
 
 Cygnet is where SCCS keeps track of who is a current student, so other services
