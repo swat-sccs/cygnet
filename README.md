@@ -19,6 +19,35 @@ after signing in with Keycloak. Visibility settings are enforced on the server
 | `NEXTAUTH_URL`, `NEXTAUTH_SECRET` | next-auth |
 | `PHOTOS_DIR` | Photo cache/upload directory (default `./photos`) |
 
+## Registry API
+
+Cygnet is where SCCS keeps track of who is a current student, so other services
+ask it instead of keeping their own copies. All routes are under
+`/api/registry` and return JSON.
+
+| Route | Returns |
+| --- | --- |
+| `POST students/search` `{"query", "limit"?}` | Students whose shown name or uid matches |
+| `POST students/lookup` `{"uids": [...]}` | The given uids, split into `students`, `withheld` and `notFound` |
+| `GET summary` | Head counts by class year |
+
+A student is only ever `uid`, `name` and `classYear`. Housing, photos and
+pronouns are not exposed and cannot be searched. Students who turned off "Show
+profile" are left out of search; a lookup lists their uid under `withheld`, so
+that a service does not take them for someone who has left. If the overlay
+database is down, every request fails rather than ignoring those settings.
+
+Callers are services, not people. Each one signs in to Keycloak with its own
+client (the client credentials grant) and needs the `registry-reader` role of
+Cygnet's client. To set up a service, in the Keycloak admin console:
+
+1. Clients > Cygnet's client > Roles: create `registry-reader` (once).
+2. Clients > the service's client > Settings: turn on "Service accounts roles".
+3. Same client > Service accounts roles > Assign role > filter by clients:
+   assign Cygnet's `registry-reader`.
+
+Removing the role cuts the service off as soon as its current token expires.
+
 ## Development
 
 UI only, no databases or Keycloak:
