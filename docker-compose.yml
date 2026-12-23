@@ -13,6 +13,11 @@ services:
       DOMAIN: https://cygnet.sccs.swarthmore.edu
     env_file:
       - .env
+    # Without this the container copies the host's DNS servers when it starts, and
+    # sign-in stops working if those change later.
+    dns:
+      - 130.58.64.18
+      - 8.8.8.8
     volumes:
       - cygnet-photos:/usr/src/app/photos
     deploy:
