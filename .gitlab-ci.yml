@@ -21,7 +21,6 @@ build:
 
 deploy_docker_stage:
   stage: deploy
-  variables:
-    DOCKER_HOST: "tcp://130.58.218.21:2376"
+  # The runner is on the swarm manager and gives its jobs the local Docker socket.
   script:
     - docker stack deploy --with-registry-auth -c ./docker-compose.yml cygnet
