@@ -20,7 +20,18 @@ services:
       - 8.8.8.8
     volumes:
       - cygnet-photos:/usr/src/app/photos
+    healthcheck:
+      # The home page works without ITS, so an ITS outage does not restart the app.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 15s
+      retries: 8
+      start_period: 180s
     deploy:
+      # Keep the old version running until the new one is healthy.
+      update_config:
+        order: start-first
+        failure_action: rollback
       # this is required becuase of the its whitelist
       placement:
         constraints:
