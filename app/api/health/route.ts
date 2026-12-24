@@ -26,7 +26,7 @@ async function check(name: string, query: Promise<unknown>): Promise<boolean> {
 export async function GET() {
   const results = await Promise.all([
     check("ITS", queryIts("SELECT 1 FROM student_data LIMIT 1")),
-    check("Cygnet", prisma.$queryRaw`SELECT 1`),
+    check("Cygnet", prisma.studentOverlay.findFirst({ select: { uid: true } })),
   ]);
   const ok = results.every(Boolean);
   return Response.json(
