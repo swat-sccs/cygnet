@@ -1,5 +1,6 @@
-import { createRemoteJWKSet, errors, jwtVerify } from "jose";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import { registryClient } from "./claims";
+import { isKeycloakOutage } from "./outage";
 
 export class RegistryAuthError extends Error {
   constructor(public readonly status: 401 | 403) {
@@ -36,8 +37,7 @@ export async function requireRegistryClient(request: Request): Promise<string> {
     const audiences = [payload.aud ?? []].flat();
     client = audiences.includes(audience) ? registryClient(payload, audience) : null;
   } catch (error) {
-    // Keycloak being unreachable is an outage, not a bad token.
-    if (error instanceof errors.JWKSTimeout || !(error instanceof errors.JOSEError)) throw error;
+    if (isKeycloakOutage(error)) throw error;
     throw new RegistryAuthError(401);
   }
   if (!client) throw new RegistryAuthError(403);
