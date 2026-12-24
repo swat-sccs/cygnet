@@ -15,7 +15,7 @@ const SUMMARY_TTL_MS = 5 * 60 * 1000;
 
 const present = (s: StudentOverlay): RegistryStudent => ({
   uid: s.uid,
-  name: `${s.firstName} ${s.lastName}`.trim(),
+  name: `${s.firstName} ${s.lastName}`.trim() || s.uid,
   classYear: s.gradYear,
 });
 
