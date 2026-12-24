@@ -7,11 +7,11 @@ export interface RegistrySummary {
 
 const MIN_GROUP = 5;
 
-export function summarize(rows: { year: string | null; count: number }[]): RegistrySummary {
+export function summarize(rows: { year: string | number | null; count: number }[]): RegistrySummary {
   const counts = new Map<string, number>();
   let total = 0;
   for (const { year, count } of rows) {
-    const label = (year ?? "").trim();
+    const label = String(year ?? "").trim();
     counts.set(label, (counts.get(label) ?? 0) + count);
     total += count;
   }
