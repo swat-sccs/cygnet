@@ -24,3 +24,40 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Builds the production image and starts it, so an image that can't migrate the
+  # database, start or resize a photo fails here and not on deploy.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: docker build -t cygnet:ci .
+      - run: docker image ls cygnet:ci
+      - name: Start the database and the app
+        run: |
+          docker network create cygnet
+          docker run -d --name db --network cygnet -e MARIADB_ROOT_PASSWORD=ci -e MARIADB_DATABASE=cygnet \
+            --health-cmd 'healthcheck.sh --connect --innodb_initialized' --health-interval 2s --health-retries 30 mariadb:11.3
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ]; do sleep 1; done
+          docker run -d --name app --network cygnet -p 3000:3000 \
+            -e DATABASE_URL=mysql://root:ci@db:3306/cygnet \
+            -e NEXTAUTH_SECRET=ci -e NEXTAUTH_URL=http://localhost:3000 \
+            -e KEYCLOAK_ID=ci -e KEYCLOAK_SECRET=ci -e KEYCLOAK_ISSUER=http://localhost/realms/ci cygnet:ci
+          docker exec app node -e "require('sharp')({ create: { width: 300, height: 400, channels: 3, background: 'red' } }).jpeg().toFile('photos/test1.jpg')"
+          for _ in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
+      - name: Request the pages
+        run: |
+          status() {
+            got=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "${@:3}" "http://localhost:3000$2")
+            echo "$2 -> $got (expected $1)"
+            [[ "$got" == "$1"* ]]
+          }
+          status 200 /
+          # The proxy sends the visitor's address: one outside campus, then one inside.
+          status 401 '/photo/test1?w=128' -H 'X-Forwarded-For: 203.0.113.9'
+          status '200 image/jpeg' '/photo/test1?w=128' -H 'X-Forwarded-For: 130.58.1.1'
+          status 200 "$(curl -s http://localhost:3000/ | grep -oE '/_next/static/[^"]+\.(js|css)' | head -1)"
+      - name: Show the logs
+        if: always()
+        run: docker logs app
