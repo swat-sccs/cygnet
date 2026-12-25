@@ -6,7 +6,7 @@ import AnimateHeight, { Height } from 'react-animate-height';
 interface FilterProps {
     filterHeight: Height;
     setFilters: (query: string) => void;
-    initialFilters: string;
+    filters: string;
 }
 
 const dormsList = filterData[0].DORMS;
@@ -50,11 +50,17 @@ function ChevronDown() {
 }
 
 export default function Filter(props: FilterProps) {
-    const { setFilters } = props;
-    // Start from the URL so shared/reloaded links keep their filters.
-    const [initial] = useState(() => parseFilters(props.initialFilters));
-    const [dorm, setDorm] = useState(initial.dorm);
-    const [gradYear, setGradYear] = useState(initial.gradYear);
+    const { filters, setFilters } = props;
+    // Start from the URL so shared/reloaded links keep their filters, and follow
+    // it when it changes, for example when the header link clears the search.
+    const [shown, setShown] = useState(filters);
+    const [dorm, setDorm] = useState(() => parseFilters(filters).dorm);
+    const [gradYear, setGradYear] = useState(() => parseFilters(filters).gradYear);
+    if (filters !== shown) {
+        setShown(filters);
+        setDorm(parseFilters(filters).dorm);
+        setGradYear(parseFilters(filters).gradYear);
+    }
 
     const handleDormChange = (event: ChangeEvent<HTMLSelectElement>) => {
         setDorm(event.target.value);

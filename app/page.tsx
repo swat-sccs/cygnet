@@ -5,14 +5,19 @@ import SignIn from '@/components/signin';
 import { canViewDirectory } from '@/lib/access';
 
 type SearchParams = Promise<{
-    query?: string;
-    filters?: string;
+    query?: string | string[];
+    filters?: string | string[];
 }>
+
+/** A link can repeat a parameter ("?query=a&query=b"); use the first one, like the search box. */
+const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
 
 export default async function Home({ searchParams }: { searchParams: SearchParams }) {
     if (!(await canViewDirectory())) {
         return <SignIn />;
     }
+
+    const { query, filters } = await searchParams;
 
     return (
         <div className="px-4 flex flex-col flex-grow">
@@ -20,7 +25,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
                 <SearchBar />
             </Suspense>
             <Suspense>
-                <PageBody searchParams={await searchParams} />
+                <PageBody searchParams={{ query: first(query), filters: first(filters) }} />
             </Suspense>
         </div>
     );
