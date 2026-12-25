@@ -9,46 +9,44 @@ export default function SearchBar() {
     const pathname = usePathname();
     const { replace } = useRouter();
 
+    const query = searchParams.get('query') ?? '';
+    const filters = searchParams.get('filters') ?? '';
+
+    // What was last asked for. The address only catches up once the server
+    // answers, so building the next search from it can lose a choice.
+    const wanted = useRef({ query, filters });
+    const input = useRef<HTMLInputElement>(null);
+
+    // Follow the address when it changes some other way, such as the Cygnet link
+    // in the header, but never while someone is typing.
+    useEffect(() => {
+        wanted.current = { query, filters };
+        if (input.current && input.current !== document.activeElement) input.current.value = query;
+    }, [query, filters]);
+
     // Each URL change re-runs the search on the server, so wait for a pause
     // in typing instead of querying on every keystroke.
     const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(debounce.current), []);
 
-    // Follow the address when it changes some other way, such as the Cygnet link
-    // in the header, but never while someone is typing.
-    const input = useRef<HTMLInputElement>(null);
-    const query = searchParams.get('query') ?? '';
-    useEffect(() => {
-        if (input.current && input.current !== document.activeElement) input.current.value = query;
-    }, [query]);
-
-    function handleSearch(term: string) {
+    function search(change: { filters?: string } = {}) {
         clearTimeout(debounce.current);
-        debounce.current = setTimeout(() => {
-            const params = new URLSearchParams(window.location.search);
-            const trimmed = term.trim();
-            if (trimmed) {
-                params.set('query', trimmed);
-            } else {
-                params.delete('query');
-            }
-            replace(`${pathname}?${params.toString()}`);
-        }, 250);
+        const next = { ...wanted.current, ...change, query: input.current?.value.trim() ?? '' };
+        wanted.current = next;
+        const params = new URLSearchParams();
+        if (next.query) params.set('query', next.query);
+        if (next.filters) params.set('filters', next.filters);
+        replace(`${pathname}?${params.toString()}`);
     }
 
-    function handleFilters(term: string) {
-        const params = new URLSearchParams(window.location.search);
-        if (term) {
-            params.set('filters', term);
-        } else {
-            params.delete('filters');
-        }
-        replace(`${pathname}?${params.toString()}`);
+    function handleSearch() {
+        clearTimeout(debounce.current);
+        debounce.current = setTimeout(search, 250);
     }
 
     const [filterHeight, setFilterHeight] = useState<Height>(0);
     const filtersOpen = filterHeight !== 0;
-    const filtersActive = Boolean(searchParams.get('filters'));
+    const filtersActive = Boolean(filters);
 
     return (
         <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 pt-8 sm:pt-12">
@@ -73,9 +71,7 @@ export default function SearchBar() {
                     id="student-search"
                     type="search"
                     className="flex-1 min-w-0 bg-transparent border-0 focus:ring-0 focus:outline-none text-base sm:text-lg text-fg placeholder:text-fg-3 px-3 [&::-webkit-search-cancel-button]:appearance-none"
-                    onChange={(e) => {
-                        handleSearch(e.target.value);
-                    }}
+                    onChange={handleSearch}
                     placeholder="Search students by name, dorm, or class year"
                     autoComplete="off"
                     defaultValue={query} />
@@ -129,8 +125,8 @@ export default function SearchBar() {
 
             <Filter
                 filterHeight={filterHeight}
-                setFilters={handleFilters}
-                filters={searchParams.get('filters') ?? ''}
+                setFilters={(filters) => search({ filters })}
+                filters={filters}
             />
         </div>
     )
