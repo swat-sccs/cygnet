@@ -36,13 +36,10 @@ export default function SettingsForm(props: { inData: StudentOverlay, pending: b
     const [openSnackbar, closeSnackbar] = useSnackbar(snackOptions);
 
     useEffect(() => {
-        if (props.pending) {
-            closeSnackbar();
-            openSnackbar("Saving…");
-        } else if (props.state.message !== "") {
-            closeSnackbar();
-            openSnackbar(props.state.message);
-        }
+        // The button says "Saving…". Saying it here too can hide the result: the
+        // library opens a message late when another one is still on screen.
+        if (props.pending) closeSnackbar();
+        else if (props.state.message !== "") openSnackbar(props.state.message);
         // openSnackbar/closeSnackbar are recreated every render by the library.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [props.pending, props.state.message]);
