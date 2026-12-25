@@ -14,6 +14,14 @@ export default function SearchBar() {
     const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(debounce.current), []);
 
+    // Follow the address when it changes some other way, such as the Cygnet link
+    // in the header, but never while someone is typing.
+    const input = useRef<HTMLInputElement>(null);
+    const query = searchParams.get('query') ?? '';
+    useEffect(() => {
+        if (input.current && input.current !== document.activeElement) input.current.value = query;
+    }, [query]);
+
     function handleSearch(term: string) {
         clearTimeout(debounce.current);
         debounce.current = setTimeout(() => {
@@ -61,6 +69,7 @@ export default function SearchBar() {
 
                 <label htmlFor="student-search" className="sr-only">Search students</label>
                 <input
+                    ref={input}
                     id="student-search"
                     type="search"
                     className="flex-1 min-w-0 bg-transparent border-0 focus:ring-0 focus:outline-none text-base sm:text-lg text-fg placeholder:text-fg-3 px-3 [&::-webkit-search-cancel-button]:appearance-none"
@@ -69,7 +78,7 @@ export default function SearchBar() {
                     }}
                     placeholder="Search students by name, dorm, or class year"
                     autoComplete="off"
-                    defaultValue={searchParams.get('query')?.toString()} />
+                    defaultValue={query} />
 
                 <button
                     type="button"
@@ -121,7 +130,7 @@ export default function SearchBar() {
             <Filter
                 filterHeight={filterHeight}
                 setFilters={handleFilters}
-                initialFilters={searchParams.get('filters') ?? ''}
+                filters={searchParams.get('filters') ?? ''}
             />
         </div>
     )
