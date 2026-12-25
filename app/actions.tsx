@@ -4,6 +4,7 @@ import fs from "fs";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getItsStudent } from "@/lib/its";
+import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG } from "@/lib/limits";
 import { modPhotoPath, photoFile } from "@/lib/photos";
 import { getUser } from "@/lib/students";
 import { studentUid } from "@/lib/uid";
@@ -14,7 +15,6 @@ import BadWordsNext from "bad-words-next";
 import en from "bad-words-next/lib/en";
 
 const MAX_NAME_LENGTH = 64;
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const PHOTO_FORMATS = new Set(["jpeg", "png", "webp"]);
 const PHOTO_MAX_SIDE = 1024;
 
@@ -36,7 +36,7 @@ class PhotoError extends Error {}
  * caps the size, and writes it atomically.
  */
 async function saveUploadedPhoto(uid: string, file: File) {
-  if (file.size > MAX_PHOTO_BYTES) throw new PhotoError("Photo must be under 10 MB.");
+  if (file.size > MAX_PHOTO_BYTES) throw new PhotoError(PHOTO_TOO_BIG);
 
   const input = Buffer.from(await file.arrayBuffer());
   const opts = { limitInputPixels: 50_000_000 };
