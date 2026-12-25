@@ -72,7 +72,7 @@ export async function submitData(
   formData: FormData
 ) {
   const session = await auth();
-  if (!session?.user) return { message: "Not authenticated!" };
+  if (!session?.user) return { message: "You have been signed out. Sign in again in another tab, then save again." };
 
   // The uid always comes from the session, never from the form.
   const id = studentUid(session.user.email);
@@ -135,5 +135,5 @@ export async function submitData(
     },
   });
 
-  return { message: "Changes saved." };
+  return { message: "Changes saved.", saved: true };
 }
