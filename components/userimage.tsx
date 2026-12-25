@@ -47,34 +47,19 @@ const PLACEHOLDER = "/placeholder.jpg";
 
 export default function UserImage(props: any) {
     const { photo_path } = props;
-    const [selectedFile, setSelectedFile] = useState<File>()
-    const [preview, setPreview] = useState(photo_path)
+    // Preview of a photo that was picked but not saved yet.
+    const [picked, setPicked] = useState<string>()
     // Photo that failed to load; fall back to the placeholder once instead of retrying.
     const [failed, setFailed] = useState<string>()
 
-    // create a preview as a side effect, whenever the selected file or the
-    // underlying photo changes (e.g. "Show picture" is toggled back on)
-    useEffect(() => {
-        if (!selectedFile) {
-            setPreview(photo_path)
-            return
-        }
-
-        const objectUrl = URL.createObjectURL(selectedFile)
-        setPreview(objectUrl)
-
-        // free memory when ever this component is unmounted
-        return () => URL.revokeObjectURL(objectUrl)
-    }, [selectedFile, photo_path])
+    // Free the preview's memory once it is replaced or no longer shown.
+    useEffect(() => () => {
+        if (picked) URL.revokeObjectURL(picked)
+    }, [picked])
 
     const onSelectFile = (e: ChangeEvent<HTMLInputElement>) => {
-        if (!e.target.files || e.target.files.length === 0) {
-            setSelectedFile(undefined)
-            return
-        }
-
-        // I've kept this example simple by using the first image instead of multiple
-        setSelectedFile(e.target.files[0])
+        const file = e.target.files?.[0]
+        setPicked(file && URL.createObjectURL(file))
     }
 
     if (!photo_path) {
@@ -85,7 +70,7 @@ export default function UserImage(props: any) {
         )
     }
 
-    const wanted = props.button ? preview : photo_path;
+    const wanted = (props.button && picked) || photo_path;
     const src = wanted === failed ? PLACEHOLDER : wanted;
 
     return (
