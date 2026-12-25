@@ -5,7 +5,7 @@ import { isValidUid } from "./uid";
 
 /** Root of the shared photos volume (also mounted into Cantaloupe). */
 export const PHOTOS_DIR =
-  process.env.PHOTOS_DIR || path.join(process.cwd(), "photos");
+  process.env.PHOTOS_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "photos");
 
 export const PLACEHOLDER_PHOTO = "/placeholder.jpg";
 

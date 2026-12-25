@@ -7,6 +7,8 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  // The Docker image runs .next/standalone/server.js.
+  output: "standalone",
   poweredByHeader: false,
 
   images: {
